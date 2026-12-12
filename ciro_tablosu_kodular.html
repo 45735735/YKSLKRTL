@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Yıllık Ciro, Müşteri Sayısı ve Envanter Takip Çizelgesi</title>
+<style>
+  :root { --line:#6b7280; --head:#e5e7eb; --head2:#d1d5db; --accent:#1f2937; --calc:#f3f4f6; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:#f9fafb; color:#111827;
+    font-family: Arial, Helvetica, sans-serif; -webkit-text-size-adjust:100%; }
+
+  /* ---------- Üst çubuk ---------- */
+  .topbar { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;
+    gap:8px; background:var(--accent); color:#fff;
+    padding: calc(8px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px)); }
+  .topbar h1 { font-size:14px; margin:0; font-weight:700; letter-spacing:.2px; }
+  .menu-wrap { position:relative; }
+  .dots { width:44px; height:44px; border:0; background:transparent; color:#fff; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .dots:active, .dots[aria-expanded="true"] { background:rgba(255,255,255,.18); }
+  .dots svg { width:22px; height:22px; fill:currentColor; }
+  .dropdown { position:absolute; right:0; top:48px; min-width:170px; background:#fff; color:#111827;
+    border:1px solid #d1d5db; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:4px; display:none; }
+  .dropdown.open { display:block; }
+  .dropdown button { width:100%; display:flex; align-items:center; gap:10px; border:0; background:transparent;
+    font:inherit; font-size:15px; padding:12px; border-radius:8px; cursor:pointer; text-align:left; color:inherit; }
+  .dropdown button:hover, .dropdown button:active { background:#f3f4f6; }
+  .dropdown svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* ---------- Sayfa / başlık ---------- */
+  .page { padding: 10px calc(8px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(8px + env(safe-area-inset-left,0px)); }
+  .doc-title { font-size:13px; font-weight:700; text-align:center; margin:6px 0 10px; line-height:1.5; }
+  .store { display:inline-block; min-width:130px; border-bottom:1px dotted #111827; outline:none; padding:0 4px; }
+  .store:empty::before { content:"........................"; color:#6b7280; }
+  .hint { font-size:12px; color:#6b7280; text-align:center; margin:0 0 8px; }
+
+  /* ---------- Tablo ---------- */
+  .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border:1px solid var(--line); border-radius:6px; }
+  table { border-collapse:separate; border-spacing:0; width:100%; min-width:1060px; font-size:13px; }
+  th, td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); text-align:center; padding:0; }
+  thead th { background:var(--head); font-weight:700; padding:6px 4px; font-size:12px; line-height:1.25; }
+  thead tr:first-child th { background:var(--head2); font-size:13px; border-top:0; }
+  th:last-child, td:last-child { border-right:0; }
+  tbody tr:last-child td { border-bottom:0; }
+  td.no, td.ay { background:#fff; font-weight:700; padding:6px 4px; }
+  td.ay { text-align:left; padding-left:8px; }
+  tfoot td { font-weight:700; background:var(--calc); border-top:2px solid var(--line); padding:8px 4px; }
+
+  /* yatay kaydırmada ilk iki sütun sabit */
+  .sticky1 { position:sticky; left:0; z-index:5; width:34px; min-width:34px; }
+  .sticky2 { position:sticky; left:34px; z-index:5; width:84px; min-width:84px; box-shadow:2px 0 0 rgba(0,0,0,.08); }
+  thead .sticky1, thead .sticky2 { z-index:6; }
+  tfoot .sticky1, tfoot .sticky2 { background:var(--calc); }
+
+  td input { width:100%; min-width:70px; border:0; background:transparent; font:inherit; text-align:center;
+    padding:11px 4px; color:#111827; border-radius:0; outline:none; -webkit-appearance:none; appearance:none; }
+  td input:focus { background:#eef6ff; box-shadow: inset 0 0 0 2px #3b82f6; }
+  td.calc { background:var(--calc); padding:8px 4px; font-variant-numeric:tabular-nums; }
+  td.neg { color:#b91c1c; }
+  td.err { color:#b91c1c; font-size:11px; }
+
+  .g-ciro { border-left:2px solid var(--line); }
+
+  /* ---------- Yazdırma: ham tablo, A4 yatay ---------- */
+  @page { size: A4 landscape; margin: 8mm; }
+  @media print {
+    html, body { background:#fff; }
+    .topbar, .hint, .dropdown { display:none !important; }
+    .page { padding:0; }
+    .scroll { overflow:visible; border:0; border-radius:0; }
+    table { min-width:0; width:100%; font-size:9.5pt; border-collapse:collapse; }
+    th, td { border:1px solid #000 !important; }
+    thead th, thead tr:first-child th { background:#fff !important; padding:3px 2px; font-size:8.5pt; }
+    thead tr:first-child th { font-size:9.5pt; }
+    td.no, td.ay { padding:3px 2px; }
+    td.calc, tfoot td { background:#fff !important; padding:3px 2px; }
+    td.neg, td.err { color:#000; }
+    td input { padding:3px 2px; min-width:0; font-size:9.5pt; color:#000; }
+    .sticky1, .sticky2 { position:static; box-shadow:none; width:auto; min-width:0; }
+    .doc-title { font-size:12pt; margin:0 0 4mm; }
+    .store { border-bottom:0; }
+    tr { break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>Ciro • Müşteri • Envanter</h1>
+  <div class="menu-wrap">
+    <button class="dots" id="dotsBtn" aria-label="Menü" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+    <div class="dropdown" id="menu" role="menu">
+      <button role="menuitem" id="printBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
+        Yazdır
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <div class="doc-title"><span class="store" id="store" contenteditable="true" spellcheck="false" inputmode="text"></span> MAĞAZASI YILLIK CİRO, MÜŞTERİ SAYISI VE ENVANTER TAKİP ÇİZELGESİ</div>
+  <p class="hint">Tabloyu yatay kaydırabilirsiniz. Beyaz hücrelere veri girin; gri hücreler otomatik hesaplanır.</p>
+
+  <div class="scroll">
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th rowspan="2" class="sticky1">#</th>
+          <th rowspan="2" class="sticky2">AYLAR</th>
+          <th colspan="3" class="g-ciro">CİRO</th>
+          <th colspan="2" class="g-ciro">GELİŞİM %</th>
+          <th colspan="3" class="g-ciro">MÜŞTERİ SAYISI</th>
+          <th colspan="3" class="g-ciro">ENVANTER</th>
+          <th colspan="4" class="g-ciro">CİRO PAYLARI</th>
+        </tr>
+        <tr>
+          <th class="g-ciro">ÖNCEKİ YIL ORTALAMA CİRO</th><th>BÜTÇE</th><th>BU YIL ORTALAMA CİRO</th>
+          <th class="g-ciro">YIL %</th><th>BÜTÇE %</th>
+          <th class="g-ciro">ÖNCEKİ YIL</th><th>BU YIL</th><th>MÜŞTERİ FARKI (ADET)</th>
+          <th class="g-ciro">ÖNCEKİ YIL KÜMÜLATİF ENVANTER</th><th>DÖNEMSEL ENVANTER</th><th>KÜMÜLATİF ENVANTER</th>
+          <th class="g-ciro">TAVUK CP %</th><th>ET CP %</th><th>MEYVE SEBZE CP %</th><th>SPOT CP %</th>
+        </tr>
+      </thead>
+      <tbody id="body"></tbody>
+      <tfoot>
+        <tr id="avgRow">
+          <td colspan="2" class="sticky1" style="left:0;width:118px;min-width:118px;box-shadow:2px 0 0 rgba(0,0,0,.08);text-align:left;padding-left:8px;">ORTALAMA</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</main>
+
+<script>
+(function () {
+  var AYLAR = ["OCAK","ŞUBAT","MART","NİSAN","MAYIS","HAZİRAN","TEMMUZ","AĞUSTOS","EYLÜL","EKİM","KASIM","ARALIK"];
+  // Giriş sütunları: C D E | H I | K L M | N O P Q   (Excel sütun harfleri)
+  var INPUTS = ["C","D","E","H","I","K","L","M","N","O","P","Q"];
+  var NEGOK  = { K:1, L:1, M:1 };           // eksi değer girilebilen sütunlar
+  var ORDER  = ["C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q"];
+  var GROUP_START = { C:1, F:1, H:1, K:1, N:1 };
+
+  // Yüklenen Excel dosyasındaki mevcut veriler
+  var SEED = {
+    0: { C:190617, D:250624, E:265666, H:1019, I:987,  K:0.32, L:-0.32, M:-0.32, N:3.15, O:0.79, P:7.17, Q:8.32 },
+    1: { C:226017, D:308612, E:306203, H:1053, I:1047, K:0.32, L:-0.34, M:-0.32, N:2.96, O:0.94, P:6.87, Q:7.01 }
+  };
+
+  var KEY = "ciro_tablosu_v1";
+  var state = {};                            // state[row][col] = string
+  try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
+  if (!state.rows) {
+    state = { store: "", rows: {} };
+    for (var s in SEED) { state.rows[s] = {}; for (var k in SEED[s]) state.rows[s][k] = String(SEED[s][k]).replace(".", ","); }
+  }
+  // ---- Kodular CustomWebView köprüsü ----
+  // Sayfa -> Uygulama: AppInventor.setWebViewString(metin)  =>  WebViewStringChanged olayı
+  function toApp(msg) {
+    try {
+      if (window.AppInventor && typeof window.AppInventor.setWebViewString === "function") {
+        window.AppInventor.setWebViewString(msg); return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  var saveTimer = null;
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    clearTimeout(saveTimer);                       // yazarken her tuşta değil, 400 ms sonra gönder
+    saveTimer = setTimeout(function () { toApp("DATA:" + JSON.stringify(state)); }, 400);
+  }
+
+  // ---- yardımcılar ----
+  function num(v) {                          // boşsa null, sayı değilse null
+    if (v === undefined || v === null) return null;
+    v = String(v).trim().replace(",", ".");
+    if (v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function fmt(n) {                          // 2 ondalığa kadar, binlik ayraçsız (Excel "Genel" gibi)
+    if (n === null || n === undefined || !isFinite(n)) return "";
+    return String(Math.round(n * 100) / 100).replace(".", ",");
+  }
+  function fmt2(n) { return n.toFixed(2).replace(".", ","); }            // 0.00
+  function pct(n)  { return fmt2(n * 100) + "%"; }                       // 0.00%
+  function avg(arr) {
+    var v = arr.filter(function (x) { return x !== null; });
+    if (!v.length) return null;
+    return v.reduce(function (a, b) { return a + b; }, 0) / v.length;
+  }
+  // =IF(C="","",(E-C)/C)  → Excel'de boş hücre 0 sayılır
+  function growth(base, cur) {
+    if (base === null) return { t: "" };
+    if (base === 0) return { t: "#BÖL/0!", err: true };
+    return { t: pct(((cur || 0) - base) / base), v: ((cur || 0) - base) / base };
+  }
+
+  // ---- tabloyu oluştur ----
+  var body = document.getElementById("body");
+  var cells = {};                            // cells[r][col] = {input|td}
+  AYLAR.forEach(function (ay, r) {
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td class="no sticky1">' + (r + 1) + '</td><td class="ay sticky2">' + ay + '</td>';
+    cells[r] = {};
+    ORDER.forEach(function (col) {
+      var td = document.createElement("td");
+      if (GROUP_START[col]) td.className = "g-ciro";
+      if (INPUTS.indexOf(col) > -1) {
+        var inp = document.createElement("input");
+        inp.type = "text";
+        inp.setAttribute("inputmode", NEGOK[col] ? "text" : "decimal");
+        inp.setAttribute("autocomplete", "off");
+        inp.setAttribute("aria-label", ay + " " + col);
+        inp.value = (state.rows[r] && state.rows[r][col]) || "";
+        inp.addEventListener("input", function () {
+          (state.rows[r] = state.rows[r] || {})[col] = inp.value;
+          recalc(); save();
+        });
+        td.appendChild(inp);
+        cells[r][col] = inp;
+      } else {
+        td.className += " calc";
+        cells[r][col] = td;
+      }
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+
+  // Ortalama satırı hücreleri
+  var avgRow = document.getElementById("avgRow");
+  var avgCells = {};
+  ORDER.forEach(function (col) {
+    var td = document.createElement("td");
+    if (GROUP_START[col]) td.className = "g-ciro";
+    avgRow.appendChild(td); avgCells[col] = td;
+  });
+
+  function setCalc(td, res) {
+    td.textContent = res.t;
+    td.classList.toggle("neg", typeof res.v === "number" && res.v < 0);
+    td.classList.toggle("err", !!res.err);
+  }
+  function setNeg(td, text, n) {
+    td.textContent = text;
+    td.classList.toggle("neg", typeof n === "number" && n < 0);
+  }
+
+  function recalc() {
+    var colVals = {};
+    INPUTS.forEach(function (c) { colVals[c] = []; });
+    for (var r = 0; r < 12; r++) {
+      var g = function (c) { return num(cells[r][c].value); };
+      var C = g("C"), D = g("D"), E = g("E"), H = g("H"), I = g("I");
+      setCalc(cells[r].F, growth(C, E));                    // =IF(C="","",(E-C)/C)
+      setCalc(cells[r].G, growth(D, E));                    // =IF(D="","",(E-D)/D)
+      if (H === null) setNeg(cells[r].J, "", null);          // =IF(H="","",I-H)
+      else { var d = (I || 0) - H; setNeg(cells[r].J, fmt(d), d); }
+      INPUTS.forEach(function (c) { colVals[c].push(g(c)); });
+    }
+    // ORTALAMA satırı  =AVERAGE(x4:x15)
+    var A = {};
+    INPUTS.forEach(function (c) { A[c] = avg(colVals[c]); });
+    INPUTS.forEach(function (c) {
+      var isShare = "NOPQ".indexOf(c) > -1;
+      var txt = A[c] === null ? "" : (isShare ? fmt2(A[c]) : fmt(A[c]));
+      setNeg(avgCells[c], txt, A[c]);
+    });
+    // F16, G16
+    var f = A.C === null ? { t: "" } : (A.E === null ? { t: "" } : growth(A.C, A.E));
+    var gg = A.D === null ? { t: "" } : (A.E === null ? { t: "" } : growth(A.D, A.E));
+    setCalc(avgCells.F, f); setCalc(avgCells.G, gg);
+    // J16 =IF(H16="","",I16-H16)
+    if (A.H === null || A.I === null) setNeg(avgCells.J, "", null);
+    else { var dj = A.I - A.H; setNeg(avgCells.J, fmt(dj), dj); }
+  }
+  recalc();
+
+  // Uygulama -> Sayfa: EvaluateJavaScript ile  loadData('<json>')  çağrılır
+  window.loadData = function (json) {
+    try {
+      var d = typeof json === "string" ? JSON.parse(json) : json;
+      if (!d || !d.rows) return;
+      state = d;
+      for (var r = 0; r < 12; r++) INPUTS.forEach(function (c) {
+        cells[r][c].value = (state.rows[r] && state.rows[r][c]) || "";
+      });
+      document.getElementById("store").textContent = state.store || "";
+      recalc();
+    } catch (e) {}
+  };
+
+  // ---- mağaza adı ----
+  var store = document.getElementById("store");
+  store.textContent = state.store || "";
+  store.addEventListener("input", function () { state.store = store.textContent; save(); });
+  store.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); store.blur(); } });
+
+  // ---- üç nokta menüsü ----
+  var dots = document.getElementById("dotsBtn"), menu = document.getElementById("menu");
+  function closeMenu() { menu.classList.remove("open"); dots.setAttribute("aria-expanded", "false"); }
+  dots.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = menu.classList.toggle("open");
+    dots.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) { if (!menu.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenu(); });
+
+  // ---- yazdır: sistem yazdırma penceresi (A4 yatay @page ile) ----
+  document.getElementById("printBtn").addEventListener("click", function () {
+    closeMenu();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    // Kodular: uygulamaya "PRINT" sinyali gönder (CustomWebView yazdırma bloğu çalışır).
+    // Uygulama dışında (tarayıcı) açılırsa normal window.print() kullanılır.
+    setTimeout(function () {
+      if (!toApp("PRINT:" + Date.now())) window.print();
+    }, 150);
+  });
+})();
+</script>
+</body>
+</html>
